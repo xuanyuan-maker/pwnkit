@@ -43,92 +43,24 @@ extract_archive() {
         return 1
     fi
 }
-download_file() {
-    if command -v curl >/dev/null 2>&1; then
-        curl -fL --retry 2 --progress-bar -o "$2" "$1"
-    elif command -v wget >/dev/null 2>&1; then
-        wget -q --show-progress -O "$2" "$1"
-    else
-        return 127
-    fi
-}
-
-if [ "${PWNKIT_SKIP_GLIBCS:-}" = "1" ]; then
-    echo '已跳过 glibcs 下载（PWNKIT_SKIP_GLIBCS=1）'
-elif [ -d "$glibcs_dir" ] && [ -n "$(ls -A "$glibcs_dir")" ]; then
-    echo "glibcs 已存在，跳过下载：$glibcs_dir"
+if [ -d "$glibcs_dir" ] && [ -n "$(ls -A "$glibcs_dir")" ]; then
+    echo "glibcs 已存在：$glibcs_dir"
 else
-    url="${PWNKIT_GLIBCS_URL:-}"
-    if [ -z "$url" ]; then
-        repo="${PWNKIT_REPO:-}"
-        if [ -z "$repo" ] && command -v git >/dev/null 2>&1; then
-            repo="$(git -C "$project_dir" remote get-url origin 2>/dev/null || true)"
-            case "$repo" in
-                *github.com*) ;;
-                *) repo="" ;;
-            esac
-            repo="${repo#*github.com}"
-            repo="${repo#:443}"
-            repo="${repo#:22}"
-            repo="${repo#[:/]}"
-            repo="${repo%.git}"
-        fi
-        case "$repo" in
-            ""|*:*|*" "*) repo="" ;;
-        esac
-        tag="${PWNKIT_GLIBCS_TAG:-glibcs}"
-        if [ -n "$repo" ] && [ "$tag" = "latest" ]; then
-            url="https://github.com/$repo/releases/latest/download/glibcs.zip"
-        elif [ -n "$repo" ]; then
-            url="https://github.com/$repo/releases/download/$tag/glibcs.zip"
-        fi
-    fi
-
-    if [ -z "$url" ]; then
-        echo '警告：无法确定 glibcs 下载地址，跳过（可设置 PWNKIT_REPO=owner/repo 或 PWNKIT_GLIBCS_URL）' >&2
-    elif ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
-        echo '警告：需要 curl 或 wget 下载 glibcs，跳过' >&2
+    local_zip="${PWNKIT_GLIBCS_ZIP:-$project_dir/glibcs.zip}"
+    if [ ! -f "$local_zip" ]; then
+        echo "警告：未找到 $glibcs_dir 或 $local_zip，跳过 glibcs 准备（可用 PWNKIT_GLIBCS_ZIP 指定 zip 路径）" >&2
     else
         workspace_tmp="$(mktemp -d)"
-        archive="$workspace_tmp/glibcs.zip"
-        base_url="${url%/*}"
-        manifest="$workspace_tmp/glibcs.zip.parts"
-        downloaded=1
-        if download_file "$url.parts" "$manifest" 2>/dev/null && [ -s "$manifest" ]; then
-            echo '检测到分片清单，逐片下载并合并...'
-            : > "$archive"
-            while IFS= read -r part; do
-                part="${part%$'\r'}"
-                part="$(basename -- "$part")"
-                [ -n "$part" ] || continue
-                if download_file "$base_url/$part" "$workspace_tmp/$part"; then
-                    cat "$workspace_tmp/$part" >> "$archive"
-                    rm -f "$workspace_tmp/$part"
-                else
-                    echo "警告：分片下载失败，跳过：$part" >&2
-                    downloaded=0
-                    break
-                fi
-            done < "$manifest"
-        elif download_file "$url" "$archive"; then
-            downloaded=1
-        else
-            downloaded=0
-        fi
-        if [ "$downloaded" = "1" ]; then
-            if extract_archive "$archive" "$workspace_tmp/extract"; then
-                source_dir="$workspace_tmp/extract"
-                if [ -d "$source_dir/glibcs" ]; then
-                    source_dir="$source_dir/glibcs"
-                fi
-                rm -rf "$glibcs_dir"
-                mv "$source_dir" "$glibcs_dir"
-                echo "已安装 glibcs：$glibcs_dir"
-            else
-                echo '警告：glibcs 解压失败，需要 unzip 或 python3' >&2
+        if extract_archive "$local_zip" "$workspace_tmp/extract"; then
+            source_dir="$workspace_tmp/extract"
+            if [ -d "$source_dir/glibcs" ]; then
+                source_dir="$source_dir/glibcs"
             fi
+            rm -rf "$glibcs_dir"
+            mv "$source_dir" "$glibcs_dir"
+            echo "已解压 glibcs：$local_zip -> $glibcs_dir"
         else
-            echo "警告：glibcs 下载失败，跳过：$url" >&2
+            echo '警告：glibcs 解压失败，需要 unzip 或 python3' >&2
         fi
     fi
 fi
