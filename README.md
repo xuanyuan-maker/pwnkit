@@ -27,7 +27,7 @@ uv run pwnkit init /path/to/elf
 
 缺少非 glibc 依赖时，`chlibc` 会先在配置的库目录递归查找同架构库；仍未找到则询问是否继续替换 libc/加载器，默认不修改。确认继续后，缺失库保留原始 `NEEDED` 名称，由动态加载器查找；`init` 同样保留此交互，拒绝替换仍可继续生成 EXP。
 
-`install.sh` 会从本仓库 GitHub Release 下载 `glibcs.zip`，解压到仓库根目录的 `glibcs/`；目录已存在时跳过。默认取 `latest` Release，可用 `PWNKIT_GLIBCS_TAG=<tag>` 指定版本，或用 `PWNKIT_REPO=owner/repo`、`PWNKIT_GLIBCS_URL=<url>` 覆盖下载来源，`PWNKIT_SKIP_GLIBCS=1` 直接跳过。压缩包内可直接是库集合根目录，也可多一层 `glibcs/`；资产文件名必须是 `glibcs.zip`。首次安装且没有任何配置时会写入 `~/.config/pwnkit/config.toml`（遵循 `XDG_CONFIG_HOME`）并把 `root` 指向该目录，已有配置不会被覆盖。仓库尚未开源或未上传 Release 时，下载会失败并只给出警告，不影响工具安装。
+`install.sh` 会从本仓库 GitHub Release 下载 `glibcs.zip`，解压到仓库根目录的 `glibcs/`；目录已存在时跳过。这里只把 Release 当作文件存放处，不占用软件版本号：默认读取固定标签 `glibcs` 下的资产，更新时替换该 Release 的同名文件即可；可用 `PWNKIT_GLIBCS_TAG=<tag>` 改用其他标签（`latest` 表示最新发布），或用 `PWNKIT_REPO=owner/repo`、`PWNKIT_GLIBCS_URL=<url>` 覆盖下载来源，`PWNKIT_SKIP_GLIBCS=1` 直接跳过。压缩包内可直接是库集合根目录，也可多一层 `glibcs/`；资产文件名必须是 `glibcs.zip`。首次安装且没有任何配置时会写入 `~/.config/pwnkit/config.toml`（遵循 `XDG_CONFIG_HOME`）并把 `root` 指向该目录，已有配置不会被覆盖。仓库尚未开源或未上传 Release 时，下载会失败并只给出警告，不影响工具安装。
 
 ## GDB glibc 调试符号
 

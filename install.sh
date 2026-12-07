@@ -54,16 +54,20 @@ else
         repo="${PWNKIT_REPO:-}"
         if [ -z "$repo" ] && command -v git >/dev/null 2>&1; then
             repo="$(git -C "$project_dir" remote get-url origin 2>/dev/null || true)"
+            case "$repo" in
+                *github.com*) ;;
+                *) repo="" ;;
+            esac
+            repo="${repo#*github.com}"
+            repo="${repo#:443}"
+            repo="${repo#:22}"
+            repo="${repo#[:/]}"
+            repo="${repo%.git}"
         fi
-        repo="${repo#git@github.com:}"
-        repo="${repo#ssh://git@github.com/}"
-        repo="${repo#https://github.com/}"
-        repo="${repo#http://github.com/}"
-        repo="${repo%.git}"
         case "$repo" in
             ""|*:*|*" "*) repo="" ;;
         esac
-        tag="${PWNKIT_GLIBCS_TAG:-latest}"
+        tag="${PWNKIT_GLIBCS_TAG:-glibcs}"
         if [ -n "$repo" ] && [ "$tag" = "latest" ]; then
             url="https://github.com/$repo/releases/latest/download/glibcs.zip"
         elif [ -n "$repo" ]; then
