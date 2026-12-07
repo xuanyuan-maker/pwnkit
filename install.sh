@@ -43,6 +43,15 @@ extract_archive() {
         return 1
     fi
 }
+download_file() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL --retry 2 --progress-bar -o "$2" "$1"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q --show-progress -O "$2" "$1"
+    else
+        return 127
+    fi
+}
 
 if [ "${PWNKIT_SKIP_GLIBCS:-}" = "1" ]; then
     echo '已跳过 glibcs 下载（PWNKIT_SKIP_GLIBCS=1）'
@@ -77,16 +86,33 @@ else
 
     if [ -z "$url" ]; then
         echo '警告：无法确定 glibcs 下载地址，跳过（可设置 PWNKIT_REPO=owner/repo 或 PWNKIT_GLIBCS_URL）' >&2
+    elif ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+        echo '警告：需要 curl 或 wget 下载 glibcs，跳过' >&2
     else
         workspace_tmp="$(mktemp -d)"
         archive="$workspace_tmp/glibcs.zip"
+        base_url="${url%/*}"
+        manifest="$workspace_tmp/glibcs.zip.parts"
         downloaded=1
-        if command -v curl >/dev/null 2>&1; then
-            curl -fL --retry 2 -o "$archive" "$url" || downloaded=0
-        elif command -v wget >/dev/null 2>&1; then
-            wget -q -O "$archive" "$url" || downloaded=0
+        if download_file "$url.parts" "$manifest" 2>/dev/null && [ -s "$manifest" ]; then
+            echo '检测到分片清单，逐片下载并合并...'
+            : > "$archive"
+            while IFS= read -r part; do
+                part="${part%$'\r'}"
+                part="$(basename -- "$part")"
+                [ -n "$part" ] || continue
+                if download_file "$base_url/$part" "$workspace_tmp/$part"; then
+                    cat "$workspace_tmp/$part" >> "$archive"
+                    rm -f "$workspace_tmp/$part"
+                else
+                    echo "警告：分片下载失败，跳过：$part" >&2
+                    downloaded=0
+                    break
+                fi
+            done < "$manifest"
+        elif download_file "$url" "$archive"; then
+            downloaded=1
         else
-            echo '警告：需要 curl 或 wget 下载 glibcs.zip，跳过' >&2
             downloaded=0
         fi
         if [ "$downloaded" = "1" ]; then
@@ -99,10 +125,10 @@ else
                 mv "$source_dir" "$glibcs_dir"
                 echo "已安装 glibcs：$glibcs_dir"
             else
-                echo '警告：glibcs.zip 解压失败，需要 unzip 或 python3' >&2
+                echo '警告：glibcs 解压失败，需要 unzip 或 python3' >&2
             fi
         else
-            echo "警告：glibcs.zip 下载失败，跳过：$url" >&2
+            echo "警告：glibcs 下载失败，跳过：$url" >&2
         fi
     fi
 fi
