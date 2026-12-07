@@ -13,8 +13,6 @@ dist/
 
 # Local machine configuration
 configs/pwnkit.toml
-glibcs/
-glibcs.zip
 
 # Local agent instructions
 AGENTS.md
